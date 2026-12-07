@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مفكرة التركيز وإدارة المهام | Focus & Task Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Tajawal', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              950: '#121417',
+              900: '#1a1d23',
+              850: '#20242c',
+              800: '#262b34',
+              700: '#323844',
+            },
+            tealaccent: {
+              400: '#2dd4bf',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* تثبيت الشاشة بالكامل ومنع التمرير الخارجي */
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      background-color: #121417;
+    }
+
+    /* شريط تمرير داخلي أنيق لقائمة المهام فقط */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #323844;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #14b8a6;
+    }
+
+    /* انتقال سلس لحلقة التقدم الدائرية */
+    .progress-ring__circle {
+      transition: stroke-dashoffset 0.45s ease-out, stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* وضع التركيز الكامل: إخفاء الهيدر وشريط التنقل السفلي */
+    body.focus-mode-active #app-header,
+    body.focus-mode-active #bottom-nav {
+      display: none !important;
+    }
+    body.focus-mode-active #exit-focus-floating {
+      display: flex !important;
+    }
+  </style>
+</head>
+<body class="bg-surface-950 text-slate-100 font-sans antialiased select-none selection:bg-tealaccent-500/30 selection:text-tealaccent-400">
+
+  <!-- حاوية الإشعارات العائمة (بديل alert) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+
+  <!-- زر عائم للخروج من وضع التركيز الكامل -->
+  <button id="exit-focus-floating" type="button"
+    class="hidden fixed top-4 left-4 z-40 items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-surface-900/90 backdrop-blur text-tealaccent-400 border border-tealaccent-500/40 shadow-lg hover:bg-surface-800 transition cursor-pointer">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+    </svg>
+    <span>إنهاء وضع التركيز</span>
+  </button>
+
+  <!-- الحاوية الرئيسية بارتفاع الشاشة الكامل 100dvh -->
+  <div class="h-[100dvh] w-full max-w-3xl mx-auto flex flex-col overflow-hidden px-3 sm:px-5 pt-3 pb-2">
+
+    <!-- 1. الهيدر العلوي المدمج (ارتفاع ثابت) -->
+    <header id="app-header" class="shrink-0 flex items-center justify-between bg-surface-900 border border-surface-700/70 rounded-2xl px-4 py-2.5 mb-2.5 shadow-md">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-tealaccent-500/15 border border-tealaccent-500/30 flex items-center justify-center text-tealaccent-400 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight">مفكرة التركيز وإدارة المهام</h1>
+          <p id="current-date-label" class="text-[11px] text-slate-400 leading-tight">جاهز للإنجاز</p>
+        </div>
+      </div>
+
+      <!-- مؤشر سريع لدقائق اليوم وزر الصوت -->
+      <div class="flex items-center gap-2">
+        <div class="hidden sm:flex items-center gap-1.5 bg-surface-850 border border-surface-700/70 px-3 py-1.5 rounded-xl text-xs">
+          <span class="w-2 h-2 rounded-full bg-tealaccent-400"></span>
+          <span class="text-slate-400">اليوم:</span>
+          <span id="header-focus-mins" class="font-bold text-tealaccent-400">0 د</span>
+        </div>
+
+        <button id="sound-toggle-btn" type="button" title="الصوت"
+          class="p-2 rounded-xl bg-surface-850 hover:bg-surface-800 text-tealaccent-400 border border-surface-700/70 transition cursor-pointer">
+          <svg id="sound-on-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="sound-off-icon" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. المنطقة الوسطى: تملأ المساحة المتبقية بالضبط (flex-1 min-h-0) -->
+    <main class="flex-1 min-h-0 relative overflow-hidden">
+
+      <!-- ========================================================= -->
+      <!-- القسم الأول: المؤقت (التركيز)                             -->
+      <!-- ========================================================= -->
+      <section id="tab-timer" class="tab-panel h-full flex flex-col justify-between bg-surface-900 border border-surface-700/70 rounded-2xl p-4 sm:p-6 shadow-xl overflow-hidden">
+        
+        <!-- شريط اختيار الوضع + زر وضع التركيز الكامل -->
+        <div class="shrink-0 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="grid grid-cols-3 gap-1 bg-surface-850 p-1 rounded-xl border border-surface-700/60 flex-1">
+              <button type="button" data-mode="focus" class="timer-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer bg-tealaccent-600 text-white shadow">
+                تركيز (25 د)
+              </button>
+              <button type="button" data-mode="shortBreak" class="timer-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-white">
+                راحة (5 د)
+              </button>
+              <button type="button" data-mode="longBreak" class="timer-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-white">
+                طويلة (15 د)
+              </button>
+            </div>
+
+            <button id="toggle-focus-mode-btn" type="button" title="وضع التركيز الكامل"
+              class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-surface-850 hover:bg-surface-800 text-tealaccent-400 border border-tealaccent-500/30 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+              </svg>
+              <span class="hidden sm:inline">تركيز كامل</span>
+            </button>
+          </div>
+
+          <!-- مدة مخصصة سريعة -->
+          <div class="flex items-center justify-center gap-2 text-xs text-slate-400">
+            <span>مدة مخصصة:</span>
+            <input id="custom-minutes-input" type="number" min="1" max="180" value="25"
+              class="w-14 bg-surface-850 border border-surface-700 focus:border-tealaccent-500 rounded-lg px-2 py-1 text-center text-slate-100 font-bold outline-none" />
+            <span>دقيقة</span>
+            <button id="apply-custom-minutes-btn" type="button"
+              class="px-2.5 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-tealaccent-400 border border-surface-700 transition cursor-pointer font-bold">
+              ضبط
+            </button>
+          </div>
+        </div>
+
+        <!-- حلقة المؤقت الدائرية في المنتصف تماماً -->
+        <div class="flex-1 min-h-0 flex items-center justify-center my-1">
+          <div class="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 max-h-full aspect-square">
+            <svg class="w-full h-full" viewBox="0 0 220 220">
+              <circle cx="110" cy="110" r="96" fill="transparent" stroke="#262b34" stroke-width="10" />
+              <circle id="timer-progress-ring" class="progress-ring__circle" cx="110" cy="110" r="96"
+                fill="transparent" stroke="#14b8a6" stroke-width="10" stroke-linecap="round"
+                stroke-dasharray="603.185" stroke-dashoffset="0" />
+            </svg>
+
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+              <span id="timer-mode-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-tealaccent-500/15 text-tealaccent-400 border border-tealaccent-500/30 mb-1.5">
+                جلسة تركيز
+              </span>
+              <div id="timer-display" class="text-4xl sm:text-6xl font-extrabold tracking-wider text-white tabular-nums" dir="ltr">
+                25:00
+              </div>
+              <span id="timer-status-text" class="text-xs text-slate-400 mt-1.5">مستعد للبدء</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- المهمة النشطة + أزرار التحكم -->
+        <div class="shrink-0 space-y-3">
+          <div class="bg-surface-850 border border-surface-700/80 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="text-[11px] text-slate-400">المهمة النشطة حالياً:</div>
+              <div id="active-task-display" class="text-xs sm:text-sm font-bold text-tealaccent-400 truncate">
+                لم يتم تحديد مهمة بعد
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="go-pick-task-btn" type="button"
+                class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-200 border border-surface-700 transition cursor-pointer">
+                تغيير
+              </button>
+              <button id="unlink-task-btn" type="button" title="إلغاء الربط"
+                class="hidden text-xs px-2 py-1.5 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition cursor-pointer">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- أزرار البدء والإعادة -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <button id="timer-start-btn" type="button"
+              class="col-span-2 bg-tealaccent-600 hover:bg-tealaccent-500 active:scale-[0.99] text-white font-bold py-3 px-4 rounded-xl transition shadow-lg shadow-tealaccent-900/40 flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base">
+              <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+              </svg>
+              <span id="start-btn-text">ابدأ التركيز</span>
+            </button>
+
+            <button id="timer-reset-btn" type="button"
+              class="bg-surface-800 hover:bg-surface-700 text-slate-200 font-bold py-3 px-4 rounded-xl border border-surface-700 transition flex items-center justify-center gap-1.5 cursor-pointer text-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>إعادة</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- القسم الثاني: المهام (إدارة المهام بتمرير داخلي فقط)      -->
+      <!-- ========================================================= -->
+      <section id="tab-tasks" class="tab-panel hidden h-full flex flex-col gap-2.5 overflow-hidden">
+        
+        <!-- بطاقة إضافة مهمة جديدة (ثابتة في أعلى القسم) -->
+        <div class="shrink-0 bg-surface-900 border border-surface-700/70 rounded-2xl p-3.5 shadow-md">
+          <form id="add-task-form" class="space-y-2.5">
+            <div class="flex gap-2">
+              <input id="task-title-input" type="text" required placeholder="أضف مهمة جديدة (مثلاً: مراجعة الفصل الثالث)..."
+                class="flex-1 bg-surface-850 border border-surface-700 focus:border-tealaccent-500 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white placeholder-slate-500 outline-none transition" />
+              <button type="submit"
+                class="shrink-0 bg-tealaccent-600 hover:bg-tealaccent-500 text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-xl transition shadow-md cursor-pointer flex items-center gap-1">
+                <span>+ إضافة</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <select id="task-category-input" aria-label="التصنيف"
+                class="bg-surface-850 border border-surface-700 focus:border-tealaccent-500 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 outline-none">
+                <option value="مذاكرة">📚 مذاكرة</option>
+                <option value="مشروع">💻 مشروع</option>
+                <option value="مهمة سريعة">⚡ مهمة سريعة</option>
+                <option value="شخصي">🌿 شخصي</option>
+              </select>
+
+              <select id="task-priority-input" aria-label="الأولوية"
+                class="bg-surface-850 border border-surface-700 focus:border-tealaccent-500 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 outline-none">
+                <option value="high">🔴 أولوية عالية</option>
+                <option value="medium" selected>🟡 متوسطة</option>
+                <option value="low">🟢 منخفضة</option>
+              </select>
+
+              <select id="task-sessions-input" aria-label="عدد الجلسات"
+                class="bg-surface-850 border border-surface-700 focus:border-tealaccent-500 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 outline-none">
+                <option value="1">1 جلسة (25 د)</option>
+                <option value="2" selected>2 جلسة (50 د)</option>
+                <option value="3">3 جلسات (75 د)</option>
+                <option value="4">4 جلسات (100 د)</option>
+                <option value="5">5 جلسات</option>
+              </select>
+            </div>
+          </form>
+        </div>
+
+        <!-- شريط التصفية (ثابت) -->
+        <div class="shrink-0 flex items-center justify-between gap-2 bg-surface-900 border border-surface-700/70 rounded-xl px-3 py-2">
+          <div class="flex items-center gap-1">
+            <button type="button" data-filter="all" class="filter-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-tealaccent-500/20 text-tealaccent-400 border border-tealaccent-500/40">
+              الكل (<span id="count-all">0</span>)
+            </button>
+            <button type="button" data-filter="active" class="filter-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-slate-200">
+              النشطة (<span id="count-active">0</span>)
+            </button>
+            <button type="button" data-filter="completed" class="filter-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-slate-200">
+              المكتملة (<span id="count-completed">0</span>)
+            </button>
+          </div>
+
+          <button id="clear-completed-btn" type="button"
+            class="text-[11px] text-slate-400 hover:text-rose-400 px-2.5 py-1 rounded-lg hover:bg-rose-500/10 transition cursor-pointer">
+            مسح المكتملة
+          </button>
+        </div>
+
+        <!-- قائمة المهام (قابلة للتمرير الداخلي فقط flex-1 min-h-0 overflow-y-auto) -->
+        <div id="tasks-list-container" class="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2.5 pl-0.5">
+          <!-- تُولّد البطاقات برمجياً هنا -->
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- القسم الثالث: الإنجاز والإحصائيات                         -->
+      <!-- ========================================================= -->
+      <section id="tab-stats" class="tab-panel hidden h-full flex flex-col justify-between bg-surface-900 border border-surface-700/70 rounded-2xl p-4 sm:p-6 shadow-xl overflow-hidden">
+        
+        <!-- عنوان القسم -->
+        <div class="shrink-0">
+          <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-tealaccent-500 inline-block"></span>
+            ملخص الإنجاز والإحصائيات اليومية
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">متابعة مباشرة لوقتك ومهامك المنجزة خلال اليوم</p>
+        </div>
+
+        <!-- شبكة البطاقات الإحصائية الأربع -->
+        <div class="grid grid-cols-2 gap-3 my-auto">
+          <div class="bg-surface-850 border border-surface-700/70 rounded-2xl p-4 flex flex-col justify-between">
+            <span class="text-xs text-slate-400">دقائق التركيز اليوم</span>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span id="stat-focus-minutes" class="text-2xl sm:text-3xl font-extrabold text-tealaccent-400">0</span>
+              <span class="text-xs text-slate-400">دقيقة</span>
+            </div>
+          </div>
+
+          <div class="bg-surface-850 border border-surface-700/70 rounded-2xl p-4 flex flex-col justify-between">
+            <span class="text-xs text-slate-400">جلسات البومودورو</span>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span id="stat-sessions-count" class="text-2xl sm:text-3xl font-extrabold text-tealaccent-400">0</span>
+              <span class="text-xs text-slate-400">جلسة</span>
+            </div>
+          </div>
+
+          <div class="bg-surface-850 border border-surface-700/70 rounded-2xl p-4 flex flex-col justify-between">
+            <span class="text-xs text-slate-400">المهام المكتملة</span>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span id="stat-completed-tasks" class="text-2xl sm:text-3xl font-extrabold text-white">0 / 0</span>
+              <span class="text-xs text-slate-400">مهمة</span>
+            </div>
+          </div>
+
+          <div class="bg-surface-850 border border-surface-700/70 rounded-2xl p-4 flex flex-col justify-between">
+            <span class="text-xs text-slate-400">نسبة إنجاز القائمة</span>
+            <div class="mt-2 flex items-baseline gap-1.5">
+              <span id="stat-progress-percent" class="text-2xl sm:text-3xl font-extrabold text-tealaccent-400">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- شريط التقدم المرئي العام -->
+        <div class="shrink-0 bg-surface-850 border border-surface-700/70 rounded-2xl p-4">
+          <div class="flex justify-between items-center text-xs mb-2">
+            <span class="font-bold text-slate-300">مؤشر التقدم اليومي</span>
+            <span id="stat-bar-label" class="font-bold text-tealaccent-400">0% مكتمل</span>
+          </div>
+          <div class="w-full h-3 bg-surface-700 rounded-full overflow-hidden">
+            <div id="stat-progress-bar" class="h-full bg-gradient-to-l from-tealaccent-400 to-tealaccent-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- أزرار نسخ ملخص الإنجاز وإعادة ضبط اليوم -->
+        <div class="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="copy-summary-btn" type="button"
+            class="bg-tealaccent-600 hover:bg-tealaccent-500 text-white font-bold text-xs sm:text-sm py-3 px-4 rounded-xl transition shadow-md flex items-center justify-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            </svg>
+            <span>نسخ ملخص إنجاز اليوم</span>
+          </button>
+
+          <button id="reset-day-stats-btn" type="button"
+            class="bg-surface-850 hover:bg-rose-500/15 text-slate-300 hover:text-rose-400 border border-surface-700 font-bold text-xs sm:text-sm py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>إعادة ضبط إحصائيات اليوم</span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 3. شريط التنقل السفلي الثابت (Bottom Navigation Bar) -->
+    <nav id="bottom-nav" aria-label="التنقل الرئيسي"
+      class="shrink-0 mt-2.5 bg-surface-900 border border-surface-700/80 rounded-2xl p-1.5 grid grid-cols-3 gap-1.5 shadow-lg">
+      
+      <button type="button" data-tab="timer"
+        class="nav-tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-tealaccent-500/15 text-tealaccent-400 border border-tealaccent-500/40">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>المؤقت</span>
+      </button>
+
+      <button type="button" data-tab="tasks"
+        class="nav-tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-surface-850 border border-transparent">
+        <div class="relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+          <span id="nav-tasks-badge" class="hidden absolute -top-1.5 -left-2 bg-tealaccent-500 text-surface-950 text-[10px] font-extrabold px-1.5 rounded-full">0</span>
+        </div>
+        <span>المهام</span>
+      </button>
+
+      <button type="button" data-tab="stats"
+        class="nav-tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-surface-850 border border-transparent">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+        <span>الإنجاز</span>
+      </button>
+
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEYS = {
+        TASKS: 'focus_studio_tasks_v2',
+        STATS: 'focus_studio_stats_v2',
+        ACTIVE_TASK: 'focus_studio_active_task_v2',
+        SOUND: 'focus_studio_sound_v2',
+        ACTIVE_TAB: 'focus_studio_tab_v2'
+      };
+
+      const TIMER_MODES = {
+        focus: { label: 'جلسة تركيز', minutes: 25, color: '#14b8a6' },
+        shortBreak: { label: 'راحة قصيرة', minutes: 5, color: '#38bdf8' },
+        longBreak: { label: 'راحة طويلة', minutes: 15, color: '#818cf8' }
+      };
+
+      const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 96;
+
+      let state = {
+        activeTab: 'timer',
+        tasks: [],
+        filter: 'all',
+        activeTaskId: null,
+        expandedTaskIds: new Set(),
+        soundEnabled: true,
+        focusMode: false,
+        stats: {
+          date: new Date().toDateString(),
+          focusMinutes: 0,
+          sessionsCount: 0
+        },
+        timer: {
+          mode: 'focus',
+          totalSeconds: 25 * 60,
+          remainingSeconds: 25 * 60,
+          isRunning: false,
+          intervalId: null
+        }
+      };
+
+      const els = {
+        currentDateLabel: document.getElementById('current-date-label'),
+        headerFocusMins: document.getElementById('header-focus-mins'),
+        soundToggleBtn: document.getElementById('sound-toggle-btn'),
+        soundOnIcon: document.getElementById('sound-on-icon'),
+        soundOffIcon: document.getElementById('sound-off-icon'),
+
+        navTabBtns: document.querySelectorAll('.nav-tab-btn'),
+        navTasksBadge: document.getElementById('nav-tasks-badge'),
+        tabPanels: {
+          timer: document.getElementById('tab-timer'),
+          tasks: document.getElementById('tab-tasks'),
+          stats: document.getElementById('tab-stats')
+        },
+
+        toggleFocusModeBtn: document.getElementById('toggle-focus-mode-btn'),
+        exitFocusFloating: document.getElementById('exit-focus-floating'),
+        timerModeBtns: document.querySelectorAll('.timer-mode-btn'),
+        customMinutesInput: document.getElementById('custom-minutes-input'),
+        applyCustomMinutesBtn: document.getElementById('apply-custom-minutes-btn'),
+        timerProgressRing: document.getElementById('timer-progress-ring'),
+        timerModeBadge: document.getElementById('timer-mode-badge'),
+        timerDisplay: document.getElementById('timer-display'),
+        timerStatusText: document.getElementById('timer-status-text'),
+        activeTaskDisplay: document.getElementById('active-task-display'),
+        goPickTaskBtn: document.getElementById('go-pick-task-btn'),
+        unlinkTaskBtn: document.getElementById('unlink-task-btn'),
+        timerStartBtn: document.getElementById('timer-start-btn'),
+        startBtnText: document.getElementById('start-btn-text'),
+        timerResetBtn: document.getElementById('timer-reset-btn'),
+
+        addTaskForm: document.getElementById('add-task-form'),
+        taskTitleInput: document.getElementById('task-title-input'),
+        taskCategoryInput: document.getElementById('task-category-input'),
+        taskPriorityInput: document.getElementById('task-priority-input'),
+        taskSessionsInput: document.getElementById('task-sessions-input'),
+        filterBtns: document.querySelectorAll('.filter-btn'),
+        countAll: document.getElementById('count-all'),
+        countActive: document.getElementById('count-active'),
+        countCompleted: document.getElementById('count-completed'),
+        clearCompletedBtn: document.getElementById('clear-completed-btn'),
+        tasksListContainer: document.getElementById('tasks-list-container'),
+
+        statFocusMinutes: document.getElementById('stat-focus-minutes'),
+        statSessionsCount: document.getElementById('stat-sessions-count'),
+        statCompletedTasks: document.getElementById('stat-completed-tasks'),
+        statProgressPercent: document.getElementById('stat-progress-percent'),
+        statBarLabel: document.getElementById('stat-bar-label'),
+        statProgressBar: document.getElementById('stat-progress-bar'),
+        copySummaryBtn: document.getElementById('copy-summary-btn'),
+        resetDayStatsBtn: document.getElementById('reset-day-stats-btn'),
+
+        toastContainer: document.getElementById('toast-container')
+      };
+
+      // إشعار عائم بديل عن alert
+      function showToast(message, type = 'teal') {
+        const toast = document.createElement('div');
+        const borderClass = type === 'error'
+          ? 'border-rose-500/50 text-rose-200'
+          : 'border-tealaccent-500/50 text-tealaccent-200';
+        toast.className = `pointer-events-auto bg-surface-850/95 backdrop-blur border ${borderClass} px-4 py-2.5 rounded-xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 -translate-y-2 opacity-0`;
+        toast.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${type === 'error' ? 'bg-rose-400' : 'bg-tealaccent-400'}"></span><span>${message}</span>`;
+        els.toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('-translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2800);
+      }
+
+      // تنبيه صوتي لطيف عبر Web Audio API
+      function playChimeSound() {
+        if (!state.soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const notes = [523.25, 659.25, 783.99];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.16);
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.16);
+            gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + idx * 0.16 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.16 + 0.7);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + idx * 0.16);
+            osc.stop(ctx.currentTime + idx * 0.16 + 0.75);
+          });
+        } catch (e) {}
+      }
+
+      // التنقل بين الأقسام الثلاثة
+      function switchTab(tabName) {
+        if (!els.tabPanels[tabName]) return;
+        state.activeTab = tabName;
+        try {
+          localStorage.setItem(STORAGE_KEYS.ACTIVE_TAB, tabName);
+        } catch (e) {}
+
+        Object.entries(els.tabPanels).forEach(([key, panel]) => {
+          if (key === tabName) {
+            panel.classList.remove('hidden');
+          } else {
+            panel.classList.add('hidden');
+          }
+        });
+
+        els.navTabBtns.forEach(btn => {
+          const isActive = btn.dataset.tab === tabName;
+          btn.className = isActive
+            ? 'nav-tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-tealaccent-500/15 text-tealaccent-400 border border-tealaccent-500/40'
+            : 'nav-tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-400 hover:text-slate-200 hover:bg-surface-850 border border-transparent';
+        });
+      }
+
+      // تحميل البيانات من LocalStorage
+      function loadFromStorage() {
+        try {
+          const savedTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
+          const savedStats = localStorage.getItem(STORAGE_KEYS.STATS);
+          const savedActiveTask = localStorage.getItem(STORAGE_KEYS.ACTIVE_TASK);
+          const savedSound = localStorage.getItem(STORAGE_KEYS.SOUND);
+          const savedTab = localStorage.getItem(STORAGE_KEYS.ACTIVE_TAB);
+
+          if (savedSound !== null) state.soundEnabled = savedSound === 'true';
+          if (savedTab && els.tabPanels[savedTab]) state.activeTab = savedTab;
+
+          if (savedStats) {
+            const parsedStats = JSON.parse(savedStats);
+            if (parsedStats.date === new Date().toDateString()) {
+              state.stats = {
+                date: parsedStats.date,
+                focusMinutes: parsedStats.focusMinutes || 0,
+                sessionsCount: parsedStats.sessionsCount || 0
+              };
+            }
+          }
+
+          if (savedTasks) {
+            state.tasks = JSON.parse(savedTasks);
+          } else {
+            state.tasks = [
+              {
+                id: 'task-' + Date.now() + '-1',
+                title: 'مراجعة ملخص المحاضرة وحل التمارين',
+                category: 'مذاكرة',
+                priority: 'high',
+                estimatedSessions: 2,
+                completedSessions: 1,
+                completed: false,
+                notes: 'التركيز على الأمثلة المحلولة في نهاية الفصل.',
+                subtasks: [
+                  { id: 'sub-1', title: 'قراءة المفاهيم الأساسية', done: true },
+                  { id: 'sub-2', title: 'حل 5 مسائل تدريبية', done: false }
+                ]
+              },
+              {
+                id: 'task-' + Date.now() + '-2',
+                title: 'تخطيط هيكل المشروع وتقسيم المهام',
+                category: 'مشروع',
+                priority: 'medium',
+                estimatedSessions: 3,
+                completedSessions: 0,
+                completed: false,
+                notes: '',
+                subtasks: []
+              }
+            ];
+            saveTasks();
+          }
+
+          if (savedActiveTask && state.tasks.some(t => t.id === savedActiveTask)) {
+            state.activeTaskId = savedActiveTask;
+          } else {
+            const firstActive = state.tasks.find(t => !t.completed);
+            if (firstActive) state.activeTaskId = firstActive.id;
+          }
+        } catch (err) {
+          console.error('Storage error:', err);
+        }
+      }
+
+      function saveTasks() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(state.tasks));
+        } catch (e) {}
+      }
+
+      function saveStats() {
+        try {
+          state.stats.date = new Date().toDateString();
+          localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(state.stats));
+        } catch (e) {}
+      }
+
+      function saveActiveTask() {
+        try {
+          if (state.activeTaskId) {
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_TASK, state.activeTaskId);
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.ACTIVE_TASK);
+          }
+        } catch (e) {}
+      }
+
+      function renderDateHeader() {
+        try {
+          const formatter = new Intl.DateTimeFormat('ar-SA', {
+            weekday: 'long',
+            month: 'short',
+            day: 'numeric'
+          });
+          els.currentDateLabel.textContent = formatter.format(new Date());
+        } catch (e) {
+          els.currentDateLabel.textContent = 'جلسة اليوم';
+        }
+      }
+
+      // تحديث كافة الإحصائيات والعدادات
+      function updateStatsUI() {
+        const total = state.tasks.length;
+        const completed = state.tasks.filter(t => t.completed).length;
+        const active = total - completed;
+        const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+        els.headerFocusMins.textContent = `${state.stats.focusMinutes} د`;
+        els.statFocusMinutes.textContent = state.stats.focusMinutes;
+        els.statSessionsCount.textContent = state.stats.sessionsCount;
+        els.statCompletedTasks.textContent = `${completed} / ${total}`;
+        els.statProgressPercent.textContent = `${percent}%`;
+        els.statBarLabel.textContent = `${percent}% مكتمل`;
+        els.statProgressBar.style.width = `${percent}%`;
+
+        els.countAll.textContent = total;
+        els.countActive.textContent = active;
+        els.countCompleted.textContent = completed;
+
+        if (active > 0) {
+          els.navTasksBadge.textContent = active;
+          els.navTasksBadge.classList.remove('hidden');
+        } else {
+          els.navTasksBadge.classList.add('hidden');
+        }
+      }
+
+      function getPriorityBadge(priority) {
+        const map = {
+          high: { text: 'عالية', classes: 'bg-rose-500/15 text-rose-400 border-rose-500/30' },
+          medium: { text: 'متوسطة', classes: 'bg-amber-500/15 text-amber-400 border-amber-500/30' },
+          low: { text: 'منخفضة', classes: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' }
+        };
+        const item = map[priority] || map.medium;
+        return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${item.classes}">${item.text}</span>`;
+      }
+
+      function escapeHTML(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      // رسم قائمة المهام
+      function renderTasks() {
+        updateStatsUI();
+        renderActiveTaskBanner();
+
+        const filteredTasks = state.tasks.filter(task => {
+          if (state.filter === 'active') return !task.completed;
+          if (state.filter === 'completed') return task.completed;
+          return true;
+        });
+
+        if (filteredTasks.length === 0) {
+          els.tasksListContainer.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center bg-surface-900/60 border border-dashed border-surface-700 rounded-2xl p-6 text-center">
+              <p class="text-slate-400 text-xs sm:text-sm font-bold">لا توجد مهام في هذا القسم حالياً</p>
+              <p class="text-slate-500 text-xs mt-1">أضف مهمة جديدة من النموذج بالأعلى</p>
+            </div>
+          `;
+          return;
+        }
+
+        els.tasksListContainer.innerHTML = filteredTasks.map(task => {
+          const isSelected = state.activeTaskId === task.id;
+          const isExpanded = state.expandedTaskIds.has(task.id);
+          const doneSubtasks = (task.subtasks || []).filter(s => s.done).length;
+          const totalSubtasks = (task.subtasks || []).length;
+
+          return `
+            <div data-task-id="${task.id}"
+              class="task-card bg-surface-900 border ${isSelected ? 'border-tealaccent-500 ring-1 ring-tealaccent-500/30' : 'border-surface-700/70'} rounded-2xl p-3.5 transition-all">
+              
+              <div class="flex items-start gap-2.5">
+                <button type="button" data-action="toggle-complete"
+                  class="mt-0.5 w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 transition cursor-pointer ${
+                    task.completed
+                      ? 'bg-tealaccent-500 border-tealaccent-500 text-surface-950'
+                      : 'border-slate-500 hover:border-tealaccent-400 bg-surface-850'
+                  }">
+                  ${task.completed ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                </button>
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-surface-800 text-slate-300 border border-surface-700">
+                      ${escapeHTML(task.category)}
+                    </span>
+                    ${getPriorityBadge(task.priority)}
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-tealaccent-500/10 text-tealaccent-400 border border-tealaccent-500/20">
+                      ${task.completedSessions}/${task.estimatedSessions} جلسات
+                    </span>
+                    ${totalSubtasks > 0 ? `<span class="text-[10px] text-slate-400">خطوات: ${doneSubtasks}/${totalSubtasks}</span>` : ''}
+                  </div>
+
+                  <h3 class="text-xs sm:text-sm font-bold break-words ${task.completed ? 'line-through text-slate-500' : 'text-slate-100'}">
+                    ${escapeHTML(task.title)}
+                  </h3>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-action="select-focus"
+                    class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-tealaccent-500 text-surface-950'
+                        : 'bg-surface-800 hover:bg-tealaccent-500/20 text-tealaccent-400 border border-tealaccent-500/30'
+                    }">
+                    ${isSelected ? 'نشطة' : 'تركيز'}
+                  </button>
+
+                  <button type="button" data-action="toggle-expand" title="تفاصيل وخطوات فرعية"
+                    class="p-1.5 rounded-xl bg-surface-850 hover:bg-surface-800 text-slate-400 hover:text-slate-200 border border-surface-700/70 transition cursor-pointer">
+                    <svg class="w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  <button type="button" data-action="delete-task" title="حذف"
+                    class="p-1.5 rounded-xl bg-surface-850 hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 border border-surface-700/70 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              ${isExpanded ? `
+                <div class="mt-3 pt-3 border-t border-surface-700/60 space-y-2.5">
+                  <div>
+                    <div class="text-[11px] font-bold text-slate-400 mb-1.5">الخطوات الفرعية:</div>
+                    <div class="space-y-1 mb-2">
+                      ${(task.subtasks || []).map(sub => `
+                        <div class="flex items-center justify-between gap-2 bg-surface-850 px-2.5 py-1.5 rounded-xl border border-surface-700/50">
+                          <label class="flex items-center gap-2 text-xs cursor-pointer flex-1">
+                            <input type="checkbox" data-action="toggle-subtask" data-subtask-id="${sub.id}" ${sub.done ? 'checked' : ''}
+                              class="rounded accent-tealaccent-500 w-3.5 h-3.5 cursor-pointer" />
+                            <span class="${sub.done ? 'line-through text-slate-500' : 'text-slate-200'}">${escapeHTML(sub.title)}</span>
+                          </label>
+                          <button type="button" data-action="delete-subtask" data-subtask-id="${sub.id}"
+                            class="text-slate-500 hover:text-rose-400 text-xs px-1 cursor-pointer">✕</button>
+                        </div>
+                      `).join('')}
+                    </div>
+
+                    <div class="flex gap-1.5">
+                      <input type="text" data-role="new-subtask-input" placeholder="أضف خطوة فرعية..."
+                        class="flex-1 bg-surface-850 border border-surface-700 focus:border-tealaccent-500 rounded-xl px-3 py-1.5 text-xs text-slate-200 outline-none" />
+                      <button type="button" data-action="add-subtask"
+                        class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-tealaccent-400 text-xs font-bold border border-surface-700 transition cursor-pointer">
+                        + إضافة
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-400 mb-1">ملاحظات سريعة:</label>
+                    <textarea rows="2" data-action="update-notes" placeholder="اكتب ملاحظاتك حول هذه المهمة..."
+                      class="w-full bg-surface-850 border border-surface-700 focus:border-tealaccent-500 rounded-xl p-2 text-xs text-slate-200 placeholder-slate-500 outline-none resize-none">${escapeHTML(task.notes || '')}</textarea>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderActiveTaskBanner() {
+        const task = state.tasks.find(t => t.id === state.activeTaskId);
+        if (task) {
+          els.activeTaskDisplay.textContent = task.title;
+          els.activeTaskDisplay.classList.remove('text-slate-500');
+          els.activeTaskDisplay.classList.add('text-tealaccent-400');
+          els.unlinkTaskBtn.classList.remove('hidden');
+        } else {
+          els.activeTaskDisplay.textContent = 'لم يتم تحديد مهمة بعد';
+          els.activeTaskDisplay.classList.remove('text-tealaccent-400');
+          els.activeTaskDisplay.classList.add('text-slate-500');
+          els.unlinkTaskBtn.classList.add('hidden');
+        }
+      }
+
+      function renderTimer() {
+        const mins = Math.floor(state.timer.remainingSeconds / 60);
+        const secs = state.timer.remainingSeconds % 60;
+        const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        els.timerDisplay.textContent = formatted;
+        document.title = `${formatted} - مفكرة التركيز`;
+
+        const ratio = state.timer.totalSeconds > 0
+          ? state.timer.remainingSeconds / state.timer.totalSeconds
+          : 0;
+        const offset = CIRCLE_CIRCUMFERENCE * (1 - ratio);
+        els.timerProgressRing.style.strokeDasharray = `${CIRCLE_CIRCUMFERENCE}`;
+        els.timerProgressRing.style.strokeDashoffset = `${offset}`;
+
+        const modeInfo = TIMER_MODES[state.timer.mode];
+        els.timerModeBadge.textContent = modeInfo.label;
+        els.timerProgressRing.style.stroke = modeInfo.color;
+
+        if (state.timer.isRunning) {
+          els.startBtnText.textContent = 'إيقاف مؤقت';
+          els.timerStatusText.textContent = 'الجلسة جارية الآن...';
+        } else {
+          els.startBtnText.textContent = state.timer.remainingSeconds < state.timer.totalSeconds ? 'استئناف' : 'ابدأ التركيز';
+          els.timerStatusText.textContent = state.timer.remainingSeconds < state.timer.totalSeconds ? 'متوقف مؤقتاً' : 'مستعد للبدء';
+        }
+      }
+
+      function switchTimerMode(mode) {
+        pauseTimer();
+        state.timer.mode = mode;
+        const mins = TIMER_MODES[mode].minutes;
+        els.customMinutesInput.value = mins;
+        state.timer.totalSeconds = mins * 60;
+        state.timer.remainingSeconds = mins * 60;
+
+        els.timerModeBtns.forEach(btn => {
+          const isMatch = btn.dataset.mode === mode;
+          btn.className = isMatch
+            ? 'timer-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer bg-tealaccent-600 text-white shadow'
+            : 'timer-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-white';
+        });
+
+        renderTimer();
+      }
+
+      function startTimer() {
+        if (state.timer.isRunning) return;
+        state.timer.isRunning = true;
+        renderTimer();
+
+        state.timer.intervalId = setInterval(() => {
+          if (state.timer.remainingSeconds > 0) {
+            state.timer.remainingSeconds -= 1;
+            renderTimer();
+          } else {
+            completeTimerSession();
+          }
+        }, 1000);
+      }
+
+      function pauseTimer() {
+        state.timer.isRunning = false;
+        if (state.timer.intervalId) {
+          clearInterval(state.timer.intervalId);
+          state.timer.intervalId = null;
+        }
+        renderTimer();
+      }
+
+      function resetTimer() {
+        pauseTimer();
+        state.timer.remainingSeconds = state.timer.totalSeconds;
+        renderTimer();
+      }
+
+      function completeTimerSession() {
+        pauseTimer();
+        playChimeSound();
+
+        if (state.timer.mode === 'focus') {
+          const completedMinutes = Math.max(1, Math.round(state.timer.totalSeconds / 60));
+          state.stats.focusMinutes += completedMinutes;
+          state.stats.sessionsCount += 1;
+          saveStats();
+
+          if (state.activeTaskId) {
+            const task = state.tasks.find(t => t.id === state.activeTaskId);
+            if (task) {
+              task.completedSessions += 1;
+              saveTasks();
+            }
+          }
+
+          showToast(`أحسنت! أتممت ${completedMinutes} دقيقة من التركيز.`);
+        } else {
+          showToast('انتهت فترة الراحة، مستعد لجلسة تركيز جديدة!');
+        }
+
+        state.timer.remainingSeconds = state.timer.totalSeconds;
+        renderTasks();
+        renderTimer();
+      }
+
+      function updateSoundUI() {
+        if (state.soundEnabled) {
+          els.soundOnIcon.classList.remove('hidden');
+          els.soundOffIcon.classList.add('hidden');
+        } else {
+          els.soundOnIcon.classList.add('hidden');
+          els.soundOffIcon.classList.remove('hidden');
+        }
+      }
+
+      function toggleFocusMode(forceState) {
+        state.focusMode = typeof forceState === 'boolean' ? forceState : !state.focusMode;
+        document.body.classList.toggle('focus-mode-active', state.focusMode);
+      }
+
+      function bindEvents() {
+        // شريط التنقل السفلي
+        els.navTabBtns.forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // زر تغيير المهمة من قسم المؤقت ينقل مباشرة لقسم المهام
+        els.goPickTaskBtn.addEventListener('click', () => switchTab('tasks'));
+
+        // وضع التركيز الكامل
+        els.toggleFocusModeBtn.addEventListener('click', () => toggleFocusMode(true));
+        els.exitFocusFloating.addEventListener('click', () => toggleFocusMode(false));
+
+        // إضافة مهمة جديدة
+        els.addTaskForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = els.taskTitleInput.value.trim();
+          if (!title) return;
+
+          const newTask = {
+            id: 'task-' + Date.now(),
+            title,
+            category: els.taskCategoryInput.value,
+            priority: els.taskPriorityInput.value,
+            estimatedSessions: parseInt(els.taskSessionsInput.value, 10) || 1,
+            completedSessions: 0,
+            completed: false,
+            notes: '',
+            subtasks: []
+          };
+
+          state.tasks.unshift(newTask);
+          if (!state.activeTaskId) {
+            state.activeTaskId = newTask.id;
+            saveActiveTask();
+          }
+          saveTasks();
+          els.taskTitleInput.value = '';
+          renderTasks();
+          showToast('تمت إضافة المهمة');
+        });
+
+        // التصفية
+        els.filterBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.filter = btn.dataset.filter;
+            els.filterBtns.forEach(b => {
+              const active = b.dataset.filter === state.filter;
+              b.className = active
+                ? 'filter-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-tealaccent-500/20 text-tealaccent-400 border border-tealaccent-500/40'
+                : 'filter-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-slate-200';
+            });
+            renderTasks();
+          });
+        });
+
+        // مسح المكتملة
+        els.clearCompletedBtn.addEventListener('click', () => {
+          const hasCompleted = state.tasks.some(t => t.completed);
+          if (!hasCompleted) {
+            showToast('لا توجد مهام مكتملة', 'error');
+            return;
+          }
+          state.tasks = state.tasks.filter(t => !t.completed);
+          if (state.activeTaskId && !state.tasks.some(t => t.id === state.activeTaskId)) {
+            state.activeTaskId = null;
+            saveActiveTask();
+          }
+          saveTasks();
+          renderTasks();
+          showToast('تم مسح المهام المكتملة');
+        });
+
+        // تفاعلات بطاقات المهام
+        els.tasksListContainer.addEventListener('click', (e) => {
+          const actionEl = e.target.closest('[data-action]');
+          if (!actionEl) return;
+
+          const card = e.target.closest('.task-card');
+          if (!card) return;
+          const task = state.tasks.find(t => t.id === card.dataset.taskId);
+          if (!task) return;
+
+          const action = actionEl.dataset.action;
+
+          if (action === 'toggle-complete') {
+            task.completed = !task.completed;
+            saveTasks();
+            renderTasks();
+          } else if (action === 'select-focus') {
+            state.activeTaskId = task.id;
+            saveActiveTask();
+            renderTasks();
+            switchTab('timer');
+            showToast(`تم تفعيل: ${task.title}`);
+          } else if (action === 'toggle-expand') {
+            if (state.expandedTaskIds.has(task.id)) {
+              state.expandedTaskIds.delete(task.id);
+            } else {
+              state.expandedTaskIds.add(task.id);
+            }
+            renderTasks();
+          } else if (action === 'delete-task') {
+            state.tasks = state.tasks.filter(t => t.id !== task.id);
+            if (state.activeTaskId === task.id) {
+              state.activeTaskId = null;
+              saveActiveTask();
+            }
+            saveTasks();
+            renderTasks();
+            showToast('تم حذف المهمة');
+          } else if (action === 'add-subtask') {
+            const input = card.querySelector('[data-role="new-subtask-input"]');
+            const subTitle = input ? input.value.trim() : '';
+            if (!subTitle) return;
+            task.subtasks = task.subtasks || [];
+            task.subtasks.push({ id: 'sub-' + Date.now(), title: subTitle, done: false });
+            saveTasks();
+            renderTasks();
+          } else if (action === 'delete-subtask') {
+            const subId = actionEl.dataset.subtaskId;
+            task.subtasks = (task.subtasks || []).filter(s => s.id !== subId);
+            saveTasks();
+            renderTasks();
+          }
+        });
+
+        els.tasksListContainer.addEventListener('change', (e) => {
+          if (e.target.dataset.action === 'toggle-subtask') {
+            const card = e.target.closest('.task-card');
+            const task = state.tasks.find(t => t.id === card.dataset.taskId);
+            if (!task) return;
+            const sub = (task.subtasks || []).find(s => s.id === e.target.dataset.subtaskId);
+            if (sub) {
+              sub.done = e.target.checked;
+              saveTasks();
+              renderTasks();
+            }
+          }
+        });
+
+        els.tasksListContainer.addEventListener('input', (e) => {
+          if (e.target.dataset.action === 'update-notes') {
+            const card = e.target.closest('.task-card');
+            const task = state.tasks.find(t => t.id === card.dataset.taskId);
+            if (task) {
+              task.notes = e.target.value;
+              saveTasks();
+            }
+          }
+        });
+
+        els.tasksListContainer.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && e.target.dataset.role === 'new-subtask-input') {
+            e.preventDefault();
+            const card = e.target.closest('.task-card');
+            const btn = card.querySelector('[data-action="add-subtask"]');
+            if (btn) btn.click();
+          }
+        });
+
+        els.unlinkTaskBtn.addEventListener('click', () => {
+          state.activeTaskId = null;
+          saveActiveTask();
+          renderTasks();
+        });
+
+        els.soundToggleBtn.addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          localStorage.setItem(STORAGE_KEYS.SOUND, String(state.soundEnabled));
+          updateSoundUI();
+          showToast(state.soundEnabled ? 'تم تفعيل الصوت' : 'تم كتم الصوت');
+        });
+
+        els.timerModeBtns.forEach(btn => {
+          btn.addEventListener('click', () => switchTimerMode(btn.dataset.mode));
+        });
+
+        els.applyCustomMinutesBtn.addEventListener('click', () => {
+          const val = parseInt(els.customMinutesInput.value, 10);
+          if (isNaN(val) || val < 1 || val > 180) {
+            showToast('أدخل مدة بين 1 و 180 دقيقة', 'error');
+            return;
+          }
+          pauseTimer();
+          state.timer.totalSeconds = val * 60;
+          state.timer.remainingSeconds = val * 60;
+          renderTimer();
+          showToast(`تم ضبط المؤقت على ${val} دقيقة`);
+        });
+
+        els.timerStartBtn.addEventListener('click', () => {
+          if (state.timer.isRunning) {
+            pauseTimer();
+          } else {
+            startTimer();
+          }
+        });
+
+        els.timerResetBtn.addEventListener('click', resetTimer);
+
+        // نسخ ملخص الإنجاز اليومي
+        els.copySummaryBtn.addEventListener('click', () => {
+          const total = state.tasks.length;
+          const completed = state.tasks.filter(t => t.completed).length;
+          const summaryText = `📊 ملخص إنجاز اليوم (${els.currentDateLabel.textContent}):\n` +
+            `⏱ دقائق التركيز: ${state.stats.focusMinutes} دقيقة\n` +
+            `🍅 جلسات البومودورو: ${state.stats.sessionsCount} جلسة\n` +
+            `✅ المهام المكتملة: ${completed} من ${total}`;
+
+          const tempInput = document.createElement('textarea');
+          tempInput.value = summaryText;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          try {
+            document.execCommand('copy');
+            showToast('تم نسخ ملخص الإنجاز إلى الحافظة');
+          } catch (e) {
+            showToast('تعذر نسخ الملخص', 'error');
+          }
+          document.body.removeChild(tempInput);
+        });
+
+        // إعادة ضبط إحصائيات اليوم
+        els.resetDayStatsBtn.addEventListener('click', () => {
+          state.stats.focusMinutes = 0;
+          state.stats.sessionsCount = 0;
+          saveStats();
+          updateStatsUI();
+          showToast('تمت إعادة ضبط إحصائيات اليوم');
+        });
+      }
+
+      loadFromStorage();
+      renderDateHeader();
+      updateSoundUI();
+      renderTasks();
+      renderTimer();
+      switchTab(state.activeTab);
+      bindEvents();
+    })();
+  </script>
+</body>
+</html>
